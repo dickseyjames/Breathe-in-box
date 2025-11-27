@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Breathing Box Zen Station</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #ffffff 0%, #f8fafc 40%, #cbd5e1 100%);
+            font-family: 'Playfair Display', serif;
+            touch-action: none;
+            user-select: none;
+        }
+        
+        /* UI Container */
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 420px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            padding: 20px;
+            border-radius: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            z-index: 10;
+            border: 1px solid rgba(255,255,255,0.6);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        #controls.fade-out {
+            opacity: 0.15;
+            transform: translateX(-50%) translateY(20px);
+            pointer-events: none;
+        }
+        #controls:hover {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+        }
+
+        /* Top Bar Buttons */
+        .top-bar {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .top-group {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+        .icon-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.5);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #475569;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .icon-btn:hover { transform: scale(1.1); background: white; color: #1e293b; }
+        .icon-btn:active { transform: scale(0.95); }
+        .icon-btn.active {
+            background-color: #e0f2fe; 
+            color: #0284c7; 
+            border-color: #7dd3fc;
+            box-shadow: 0 0 15px rgba(14, 165, 233, 0.2);
+        }
+
+        /* Stats Overlay (Top Center) */
+        #statsDisplay {
+            pointer-events: auto;
+            background: rgba(255,255,255,0.6);
+            backdrop-filter: blur(4px);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 13px;
+            color: #64748b;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(255,255,255,0.4);
+            display: flex;
+            gap: 15px;
+            opacity: 0; 
+            transition: opacity 0.5s;
+        }
+
+        /* Toast Notification */
+        #toast {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: rgba(30, 41, 59, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 14px;
+            font-family: 'Segoe UI', sans-serif;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* Modals */
+        .modal {
+            position: absolute;
+            top: 80px;
+            width: 320px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+            border: 1px solid rgba(255,255,255,0.8);
+            z-index: 30;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-10px) scale(0.98);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            font-family: 'Segoe UI', sans-serif;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        .modal.active { opacity: 1; pointer-events: all; transform: translateY(0) scale(1); }
+        .modal-left { left: 20px; }
+        .modal-right { right: 20px; }
+        .modal-center { 
+            top: 50%; left: 50%; 
+            transform: translate(-50%, -50%) scale(0.9); 
+            width: 90%; max-width: 360px;
+            text-align: center;
+        }
+        .modal-center.active { transform: translate(-50%, -50%) scale(1); }
+
+        /* List Items */
+        .list-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 4px;
+            position: relative;
+        }
+        .list-item:hover { background: #f1f5f9; }
+        .list-item.selected { background: #e0f2fe; border: 1px solid #bae6fd; }
+        .swatch { width: 36px; height: 36px; border-radius: 50%; margin-right: 14px; border: 2px solid rgba(0,0,0,0.05); flex-shrink: 0; }
+        .delete-btn { position: absolute; right: 10px; color: #94a3b8; padding: 5px; border-radius: 50%; }
+        .delete-btn:hover { color: #ef4444; background: #fee2e2; }
+
+        /* Streak Circles */
+        .streak-row { display: flex; justify-content: space-between; margin-top: 15px; }
+        .day-circle {
+            width: 32px; height: 32px; border-radius: 50%; 
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; font-weight: bold; color: #94a3b8;
+            background: #f1f5f9; border: 1px solid #e2e8f0;
+        }
+        .day-circle.filled { background: #34d399; color: white; border-color: #10b981; }
+        .day-circle.today { border: 2px solid #64748b; }
+
+        /* Form Elements */
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2364748b%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.8rem top 50%;
+            background-size: 0.7rem auto;
+        }
+        input[type=range] { width: 100%; margin-top: 10px; accent-color: #64748b; cursor: pointer; height: 4px; border-radius: 2px; }
+        input[type=color] { -webkit-appearance: none; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; padding: 0; overflow: hidden; }
+        input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type=color]::-webkit-color-swatch { border: none; border-radius: 50%; }
+        input[type=text] { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; margin-bottom: 8px; font-family: 'Segoe UI', sans-serif; }
+
+        /* Pause/Completed Overlay */
+        #overlayMsg {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #64748b;
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            font-size: 2.5rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 5;
+            text-align: center;
+            width: 100%;
+        }
+        #overlayMsg.visible { opacity: 0.6; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center h-screen w-screen">
+
+    <canvas id="canvas"></canvas>
+    
+    <div id="overlayMsg">Paused</div>
+    
+    <!-- Toast -->
+    <div id="toast"><i class="fa-solid fa-link"></i> Link Copied!</div>
+
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <div class="top-group">
+            <button id="themeBtn" class="icon-btn" title="Themes">
+                <i class="fa-solid fa-palette text-lg"></i>
+            </button>
+            <button id="mantraBtn" class="icon-btn" title="Mantras">
+                <i class="fa-solid fa-om text-lg"></i>
+            </button>
+            <button id="musicBtn" class="icon-btn" title="Soundscapes">
+                <i class="fa-solid fa-music text-lg"></i>
+            </button>
+            <button id="timerBtn" class="icon-btn" title="Set Timer">
+                <i class="fa-solid fa-clock text-lg"></i>
+            </button>
+            <button id="statsBtn" class="icon-btn" title="Your Progress">
+                <i class="fa-solid fa-chart-simple text-lg"></i>
+            </button>
+        </div>
+
+        <div id="statsDisplay">
+            <span><i class="fa-solid fa-lungs mr-1"></i> <span id="breathCount">0</span></span>
+            <span><i class="fa-solid fa-hourglass-start mr-1"></i> <span id="sessionTime">00:00</span></span>
+        </div>
+
+        <div class="top-group">
+            <button id="shareBtn" class="icon-btn" title="Share Session">
+                <i class="fa-solid fa-share-nodes text-lg"></i>
+            </button>
+            <button id="helpBtn" class="icon-btn" title="Guide">
+                <i class="fa-solid fa-question text-lg"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODALS -->
+    
+    <!-- Theme Modal -->
+    <div id="themeModal" class="modal modal-left">
+        <h3 class="text-slate-800 font-bold text-lg mb-1">Color & Mood</h3>
+        <p class="text-xs text-slate-500 mb-4">Select an atmosphere.</p>
+        <div class="list-item" onclick="applyPreset('#86EFAC')"><div class="swatch" style="background:#86EFAC"></div><div><h4 class="font-bold text-sm text-slate-700">Healing Green</h4><p class="text-xs text-slate-500">Nature, restoration.</p></div></div>
+        <div class="list-item" onclick="applyPreset('#93C5FD')"><div class="swatch" style="background:#93C5FD"></div><div><h4 class="font-bold text-sm text-slate-700">Tranquil Blue</h4><p class="text-xs text-slate-500">Clarity, peace.</p></div></div>
+        <div class="list-item" onclick="applyPreset('#C4B5FD')"><div class="swatch" style="background:#C4B5FD"></div><div><h4 class="font-bold text-sm text-slate-700">Soft Lavender</h4><p class="text-xs text-slate-500">Sleep, stress relief.</p></div></div>
+        <div class="list-item" onclick="applyPreset('#FDBA74')"><div class="swatch" style="background:#FDBA74"></div><div><h4 class="font-bold text-sm text-slate-700">Warm Peach</h4><p class="text-xs text-slate-500">Safety, comfort.</p></div></div>
+        <div class="list-item" onclick="applyPreset('#94A3B8')"><div class="swatch" style="background:#94A3B8"></div><div><h4 class="font-bold text-sm text-slate-700">Minimal Slate</h4><p class="text-xs text-slate-500">Focus, neutrality.</p></div></div>
+    </div>
+
+    <!-- Soundscape Modal -->
+    <div id="musicModal" class="modal modal-left" style="left: 140px;">
+        <h3 class="text-slate-800 font-bold text-lg mb-1">Soundscapes</h3>
+        <p class="text-xs text-slate-500 mb-4">Choose your resonance.</p>
+        <div id="soundList"></div>
+    </div>
+
+    <!-- Mantra Modal -->
+    <div id="mantraModal" class="modal modal-left" style="left: 80px;">
+        <h3 class="text-slate-800 font-bold text-lg mb-1">Mantras</h3>
+        <p class="text-xs text-slate-500 mb-4">Focus your mind with words.</p>
+        <div id="mantraList" class="max-h-48 overflow-y-auto mb-3"></div>
+        <button id="showMantraForm" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-bold transition-all mb-2"><i class="fa-solid fa-plus mr-1"></i> Create Custom</button>
+        <div id="customMantraForm" class="hidden bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <input type="text" id="customIn" placeholder="Inhale text (e.g. 'I am Calm')">
+            <input type="text" id="customOut" placeholder="Exhale text (e.g. 'I am Strong')">
+            <input type="text" id="customHold" placeholder="Hold text (Optional)">
+            <div class="flex gap-2 mt-2">
+                <button onclick="saveCustomMantra()" class="flex-1 py-1 bg-emerald-400 text-white rounded text-xs font-bold">Save</button>
+                <button onclick="toggleMantraForm()" class="flex-1 py-1 bg-slate-200 text-slate-500 rounded text-xs font-bold">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Timer Modal -->
+    <div id="timerModal" class="modal modal-left" style="left: 200px;">
+        <h3 class="text-slate-800 font-bold text-lg mb-1">Session Timer</h3>
+        <p class="text-xs text-slate-500 mb-4">Set a goal for your practice.</p>
+        <div class="grid grid-cols-2 gap-3">
+            <button onclick="setTimer(0)" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-600">Infinite</button>
+            <button onclick="setTimer(1)" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-600">1 Min</button>
+            <button onclick="setTimer(2)" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-600">2 Mins</button>
+            <button onclick="setTimer(5)" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-600">5 Mins</button>
+            <button onclick="setTimer(10)" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-600">10 Mins</button>
+        </div>
+    </div>
+
+    <!-- Stats/History Modal -->
+    <div id="statsModal" class="modal modal-left" style="left: 260px;">
+        <h3 class="text-slate-800 font-bold text-lg mb-1">Your Journey</h3>
+        <p class="text-xs text-slate-500 mb-4">Consistency is key.</p>
+        <div class="flex gap-3 mb-6">
+            <div class="flex-1 bg-slate-50 p-3 rounded-xl border border-slate-100 text-center">
+                <div id="totalStreak" class="text-2xl font-bold text-emerald-500">0</div>
+                <div class="text-[10px] uppercase font-bold text-slate-400">Day Streak</div>
+            </div>
+            <div class="flex-1 bg-slate-50 p-3 rounded-xl border border-slate-100 text-center">
+                <div id="totalMinutes" class="text-2xl font-bold text-blue-400">0</div>
+                <div class="text-[10px] uppercase font-bold text-slate-400">Total Mins</div>
+            </div>
+        </div>
+        <h4 class="text-xs font-bold text-slate-600 uppercase mb-2">Last 7 Days</h4>
+        <div class="streak-row" id="streakRow"></div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="helpModal" class="modal modal-right">
+        <h3 id="helpTitle" class="text-slate-800 font-bold text-lg mb-2">Technique Guide</h3>
+        <p id="helpText" class="text-slate-600 text-sm leading-relaxed mb-4">Loading...</p>
+        <div class="bg-slate-50 p-3 rounded-lg border-l-4 border-slate-300 mb-4">
+            <h4 class="text-xs uppercase tracking-widest text-slate-400 font-bold mb-1"><i class="fa-solid fa-brain"></i> Mental Focus</h4>
+            <p id="helpMindset" class="text-slate-600 text-sm italic">Loading...</p>
+        </div>
+        <div class="text-xs text-slate-400 border-t pt-2 mt-2">
+            <p class="font-bold mb-1">Shortcuts:</p>
+            <ul class="list-none space-y-1">
+                <li class="flex justify-between"><span>Pause</span> <span class="bg-slate-100 px-1 rounded font-mono">Space</span></li>
+                <li class="flex justify-between"><span>Mute</span> <span class="bg-slate-100 px-1 rounded font-mono">M</span></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Summary Modal -->
+    <div id="summaryModal" class="modal modal-center">
+        <div class="flex justify-center mb-4 text-emerald-400 text-4xl">
+            <i class="fa-solid fa-check-circle"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800 mb-2">Session Complete</h2>
+        <p class="text-slate-500 mb-6">Great job taking time for yourself.</p>
+        <div class="flex justify-center gap-8 mb-8">
+            <div class="text-center">
+                <div id="finalBreaths" class="text-2xl font-bold text-slate-700">0</div>
+                <div class="text-xs uppercase tracking-wide text-slate-400">Breaths</div>
+            </div>
+            <div class="text-center">
+                <div id="finalTime" class="text-2xl font-bold text-slate-700">00:00</div>
+                <div class="text-xs uppercase tracking-wide text-slate-400">Focus Time</div>
+            </div>
+        </div>
+        <div id="streakBadge" class="hidden mb-6 bg-emerald-50 text-emerald-600 px-4 py-2 rounded-full text-sm font-bold inline-block">
+            <i class="fa-solid fa-fire mr-1"></i> Streak Extended!
+        </div>
+        <button onclick="closeSummary()" class="w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-500 text-white font-bold shadow-lg shadow-emerald-200 transition-all">
+            Continue Breathing
+        </button>
+    </div>
+
+    <!-- MAIN CONTROLS -->
+    <div id="controls">
+        
+        <div class="flex gap-3 mb-4">
+            <!-- Pattern Select -->
+            <div class="flex-grow">
+                <select id="patternSelect" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 transition-all font-sans cursor-pointer h-12">
+                    <option value="coherent">Coherent (Adjustable)</option>
+                    <option value="box">Box Breathing (Focus)</option>
+                    <option value="478">4-7-8 (Relax)</option>
+                </select>
+            </div>
+            <!-- Shape Toggle -->
+            <div class="relative">
+                <select id="shapeSelect" class="w-32 p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 transition-all font-sans cursor-pointer h-12">
+                    <option value="box">Box</option>
+                    <option value="circle">Circle</option>
+                    <option value="lotus">Lotus</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Slider -->
+        <div id="sliderContainer" class="mb-5 transition-all duration-300 overflow-hidden" style="max-height: 100px; opacity: 1;">
+            <div class="flex justify-between items-center mb-1">
+                <label for="speedSlider" class="text-slate-400 font-bold text-[10px] uppercase tracking-widest font-sans">Breath Speed</label>
+                <span id="speedValue" class="text-slate-600 font-mono text-xs font-bold bg-slate-100 px-2 rounded">4.0s</span>
+            </div>
+            <input type="range" id="speedSlider" min="2" max="10" step="0.1" value="4">
+        </div>
+        
+        <div class="h-px bg-slate-200 w-full mb-4"></div>
+
+        <!-- Bottom Row Features -->
+        <div class="flex items-center justify-between w-full px-1">
+            <div class="flex items-center gap-3">
+                 <input type="color" id="colorPicker" value="#86EFAC" title="Custom Color">
+            </div>
+            <div class="flex gap-2">
+                <button id="soundBtn" class="icon-btn" title="Toggle Sound">
+                    <i class="fa-solid fa-volume-high text-sm"></i>
+                </button>
+                <button id="rainBtn" class="icon-btn" title="Rain Sound">
+                    <i class="fa-solid fa-cloud-rain text-sm"></i>
+                </button>
+                <button id="particlesBtn" class="icon-btn" title="Particles">
+                    <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+                </button>
+                <button id="vibrateBtn" class="icon-btn" title="Vibration (V)">
+                    <i class="fa-solid fa-mobile-screen text-sm"></i>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const elements = {
+            speedSlider: document.getElementById('speedSlider'),
+            speedValue: document.getElementById('speedValue'),
+            colorPicker: document.getElementById('colorPicker'),
+            patternSelect: document.getElementById('patternSelect'),
+            shapeSelect: document.getElementById('shapeSelect'),
+            sliderContainer: document.getElementById('sliderContainer'),
+            soundBtn: document.getElementById('soundBtn'),
+            rainBtn: document.getElementById('rainBtn'),
+            vibrateBtn: document.getElementById('vibrateBtn'),
+            particlesBtn: document.getElementById('particlesBtn'),
+            timerBtn: document.getElementById('timerBtn'),
+            statsBtn: document.getElementById('statsBtn'),
+            helpBtn: document.getElementById('helpBtn'),
+            themeBtn: document.getElementById('themeBtn'),
+            mantraBtn: document.getElementById('mantraBtn'),
+            musicBtn: document.getElementById('musicBtn'),
+            shareBtn: document.getElementById('shareBtn'),
+            overlayMsg: document.getElementById('overlayMsg'),
+            breathCount: document.getElementById('breathCount'),
+            sessionTime: document.getElementById('sessionTime'),
+            statsDisplay: document.getElementById('statsDisplay'),
+            finalBreaths: document.getElementById('finalBreaths'),
+            finalTime: document.getElementById('finalTime'),
+            mantraList: document.getElementById('mantraList'),
+            showMantraForm: document.getElementById('showMantraForm'),
+            customMantraForm: document.getElementById('customMantraForm'),
+            soundList: document.getElementById('soundList'),
+            streakRow: document.getElementById('streakRow'),
+            totalStreak: document.getElementById('totalStreak'),
+            totalMinutes: document.getElementById('totalMinutes'),
+            streakBadge: document.getElementById('streakBadge'),
+            toast: document.getElementById('toast')
+        };
+
+        const modals = {
+            theme: document.getElementById('themeModal'),
+            mantra: document.getElementById('mantraModal'),
+            music: document.getElementById('musicModal'),
+            help: document.getElementById('helpModal'),
+            timer: document.getElementById('timerModal'),
+            stats: document.getElementById('statsModal'),
+            summary: document.getElementById('summaryModal')
+        };
+
+        let width, height, centerX, centerY;
+        let particles = [];
+        
+        // --- STATE ---
+        let state = {
+            startTime: Date.now(),
+            isPlaying: true,
+            pausedAt: 0,
+            lastPhaseText: "",
+            breathCount: 0,
+            sessionStartTime: Date.now(),
+            totalPauseTime: 0,
+            
+            patternId: 'coherent',
+            mantraId: 'standard', 
+            instrument: 'chime',
+            shape: 'box', 
+            cycleDuration: 4000,
+            color: '#86EFAC',
+            sound: false,
+            rain: false,
+            vibrate: false,
+            particles: false,
+            
+            timerDuration: 0, 
+            timerEndTime: 0,
+            
+            // History Data
+            history: [] 
+        };
+        
+        const baseSize = 150; 
+        const maxExpansion = 1.6; 
+        const STORAGE_KEY = 'breathing_zen_v7';
+        
+        const patterns = {
+            coherent: { id: 'coherent', name: "Coherent Breathing", description: "Continuous loop to balance your nervous system.", mindset: "Imagine ocean waves rolling in and out without pause.", steps: [ { type: 'in', duration: 2000 }, { type: 'out', duration: 2000 } ], isAdjustable: true },
+            box: { id: 'box', name: "Box Breathing", description: "Used by Navy SEALs to heighten concentration.", mindset: "Visualize tracing a square. Lock your focus on the hold.", steps: [ { type: 'in', duration: 4000, label: "Inhale" }, { type: 'hold-full', duration: 4000, label: "Hold" }, { type: 'out', duration: 4000, label: "Exhale" }, { type: 'hold-empty', duration: 4000, label: "Hold" } ], isAdjustable: false },
+            478: { id: '478', name: "4-7-8 Relax", description: "Dr. Weil's technique for sleep and deep calm.", mindset: "Exhale forcefully through the mouth like blowing a candle.", steps: [ { type: 'in', duration: 4000, label: "Inhale" }, { type: 'hold-full', duration: 7000, label: "Hold" }, { type: 'out', duration: 8000, label: "Exhale" } ], isAdjustable: false }
+        };
+
+        const instruments = {
+            chime: { name: "Standard Chime", desc: "Clear, simple sine tone." },
+            bowl: { name: "Tibetan Bowl", desc: "Rich harmonics with resonance." },
+            piano: { name: "Soft Piano", desc: "Gentle melodic keys." },
+            binaural: { name: "Binaural Focus", desc: "Deep vibrating low frequency." }
+        };
+
+        let mantras = {
+            standard: { name: "Standard", in: null, out: null, hold: "Hold", type: 'default' },
+            calm: { name: "Stress Relief", in: "Inhale Calm", out: "Exhale Stress", hold: "Stillness", type: 'default' },
+            present: { name: "Presence", in: "I am Here", out: "I am Now", hold: "...", type: 'default' },
+            letgo: { name: "Letting Go", in: "Accepting", out: "Releasing", hold: "Peace", type: 'default' },
+            strength: { name: "Strength", in: "I am Strong", out: "I am Ready", hold: "Power", type: 'default' }
+        };
+
+        let currentPattern = patterns.coherent;
+        let colors = { main: '', text: '', shadow: '', ring: '' };
+
+        // --- PARTICLE SYSTEM ---
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y;
+                this.vx = (Math.random() - 0.5) * 2; this.vy = (Math.random() - 0.5) * 2;
+                this.life = 1.0; this.color = color; this.size = Math.random() * 3 + 1;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.life -= 0.01; }
+            draw(ctx) { ctx.globalAlpha = this.life * 0.5; ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1.0; }
+        }
+
+        function spawnParticles(x, y, size, shape) {
+            if (!state.particles) return;
+            let px, py;
+            if (shape === 'circle' || shape === 'lotus') {
+                const angle = Math.random() * Math.PI * 2; const r = size / 2;
+                px = x + Math.cos(angle) * r; py = y + Math.sin(angle) * r;
+            } else {
+                const half = size / 2; const side = Math.floor(Math.random() * 4);
+                if (side === 0) { px = x - half + Math.random() * size; py = y - half; }
+                else if (side === 1) { px = x + half; py = y - half + Math.random() * size; }
+                else if (side === 2) { px = x - half + Math.random() * size; py = y + half; }
+                else { px = x - half; py = y - half + Math.random() * size; }
+            }
+            particles.push(new Particle(px, py, colors.main));
+        }
+
+        // --- AUDIO SYSTEM ---
+        let audioCtx = null;
+        let rainNode = null;
+        let rainGain = null;
+
+        function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
+
+        function createPinkNoise() {
+            const bufferSize = 2 * audioCtx.sampleRate; const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate); const output = buffer.getChannelData(0);
+            let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.99886 * b0 + white * 0.0555179; b1 = 0.99332 * b1 + white * 0.0750759; b2 = 0.96900 * b2 + white * 0.1538520; b3 = 0.86650 * b3 + white * 0.3104856; b4 = 0.55000 * b4 + white * 0.5329522; b5 = -0.7616 * b5 - white * 0.0168980;
+                output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362; output[i] *= 0.11; b6 = white * 0.115926;
+            }
+            const noise = audioCtx.createBufferSource(); noise.buffer = buffer; noise.loop = true; return noise;
+        }
+
+        function toggleRain(enable) {
+            initAudio();
+            if (enable) {
+                if (!rainNode) {
+                    rainNode = createPinkNoise(); rainGain = audioCtx.createGain();
+                    const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 800;
+                    rainNode.connect(filter); filter.connect(rainGain); rainGain.connect(audioCtx.destination);
+                    rainGain.gain.setValueAtTime(0, audioCtx.currentTime); rainGain.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 2);
+                    rainNode.start();
+                }
+            } else {
+                if (rainGain) { rainGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1); setTimeout(() => { if (rainNode) rainNode.stop(); rainNode = null; rainGain = null; }, 1000); }
+            }
+        }
+
+        function playTone(type) {
+            if (!audioCtx || !state.sound || !state.isPlaying) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime; const inst = state.instrument;
+            let freq = 329.63;
+            if (type.includes("Exhale") || type.includes("Release") || type.includes("Ready")) freq = 196.00;
+            else if (type.includes("Hold")) freq = 440;
+
+            if (inst === 'binaural') {
+                const osc1 = audioCtx.createOscillator(); const osc2 = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+                const base = freq / 2; osc1.frequency.value = base; osc2.frequency.value = base + 4;
+                osc1.connect(gain); osc2.connect(gain); gain.connect(audioCtx.destination);
+                gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(0.1, now + 1); gain.gain.linearRampToValueAtTime(0, now + 3);
+                osc1.start(now); osc2.start(now); osc1.stop(now + 3); osc2.stop(now + 3); return;
+            }
+
+            const osc = audioCtx.createOscillator(); const gainNode = audioCtx.createGain();
+            osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+
+            if (inst === 'bowl') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now);
+                gainNode.gain.setValueAtTime(0, now); gainNode.gain.linearRampToValueAtTime(0.2, now + 0.5); gainNode.gain.exponentialRampToValueAtTime(0.001, now + 4.0);
+                osc.start(now); osc.stop(now + 4.0);
+            } else if (inst === 'piano') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now);
+                const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 1000;
+                osc.disconnect(); osc.connect(filter); filter.connect(gainNode);
+                gainNode.gain.setValueAtTime(0, now); gainNode.gain.linearRampToValueAtTime(0.15, now + 0.05); gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+                osc.start(now); osc.stop(now + 1.5);
+            } else {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now);
+                gainNode.gain.setValueAtTime(0, now); gainNode.gain.linearRampToValueAtTime(0.1, now + 0.1); gainNode.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+                osc.start(now); osc.stop(now + 2.0);
+            }
+        }
+
+        // --- HISTORY & STATS ---
+        function recordSession(durationMs) {
+            if (durationMs < 60000) return false;
+            const now = new Date();
+            const record = { date: now.toISOString(), duration: durationMs };
+            state.history.push(record);
+            saveSettings();
+            return true;
+        }
+
+        function renderStats() {
+            const totalMs = state.history.reduce((acc, curr) => acc + curr.duration, 0);
+            elements.totalMinutes.textContent = Math.floor(totalMs / 60000);
+
+            const days = new Set(state.history.map(h => h.date.split('T')[0]));
+            const sortedDays = Array.from(days).sort().reverse();
+            
+            let streak = 0;
+            let checkDate = new Date();
+            const todayStr = checkDate.toISOString().split('T')[0];
+            let hasToday = sortedDays.includes(todayStr);
+            if (hasToday) streak++;
+            
+            for (let i = 0; i < 365; i++) {
+                checkDate.setDate(checkDate.getDate() - 1);
+                const dateStr = checkDate.toISOString().split('T')[0];
+                if (days.has(dateStr)) streak++; else break;
+            }
+            elements.totalStreak.textContent = streak;
+
+            elements.streakRow.innerHTML = '';
+            const dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(); d.setDate(d.getDate() - i);
+                const iso = d.toISOString().split('T')[0];
+                const dayName = dayNames[d.getDay()];
+                const isDone = days.has(iso); const isToday = (i === 0);
+                const div = document.createElement('div');
+                div.className = `day-circle ${isDone ? 'filled' : ''} ${isToday ? 'today' : ''}`;
+                div.textContent = dayName; div.title = iso;
+                elements.streakRow.appendChild(div);
+            }
+            return hasToday;
+        }
+
+        // --- DRAWING ---
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : null;
+        }
+
+        function updateColorCache(hex) {
+            const rgb = hexToRgb(hex);
+            if (rgb) {
+                colors.main = hex; colors.shadow = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.6)`; colors.ring = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.3)`; colors.text = `rgb(${Math.floor(rgb.r * 0.2)}, ${Math.floor(rgb.g * 0.2)}, ${Math.floor(rgb.b * 0.2)})`;
+            }
+        }
+
+        function drawShape(ctx, x, y, size, type, isGuide = false) {
+            const half = size / 2;
+            ctx.beginPath();
+            if (type === 'circle') { ctx.arc(x, y, half, 0, Math.PI * 2); } 
+            else if (type === 'lotus') {
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2; const px = x + Math.cos(angle) * (half * 0.5); const py = y + Math.sin(angle) * (half * 0.5);
+                    ctx.moveTo(x, y); ctx.ellipse(px, py, half * 0.6, half * 0.25, angle, 0, Math.PI * 2);
+                }
+                ctx.moveTo(x + half*0.2, y); ctx.arc(x, y, half * 0.2, 0, Math.PI * 2);
+            } else {
+                const r = isGuide ? (type === 'guide-min' ? 15 : 25) : 20;
+                ctx.moveTo(x - half + r, y - half); ctx.arcTo(x + half, y - half, x + half, y + half, r); ctx.arcTo(x + half, y + half, x - half, y + half, r); ctx.arcTo(x - half, y + half, x - half, y - half, r); ctx.arcTo(x - half, y - half, x + half, y - half, r);
+            }
+            ctx.closePath();
+        }
+
+        // --- CORE LOGIC ---
+        function resize() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; centerX = width / 2; centerY = height / 2; }
+        
+        function updateStats() {
+            if (state.isPlaying) {
+                const now = Date.now();
+                const sessionDuration = now - state.sessionStartTime - state.totalPauseTime;
+                const seconds = Math.floor(sessionDuration / 1000);
+                const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const s = (seconds % 60).toString().padStart(2, '0');
+                elements.sessionTime.textContent = `${m}:${s}`;
+                if (state.timerDuration > 0) {
+                    const remaining = state.timerEndTime - now;
+                    if (remaining <= 0) endSession();
+                }
+            }
+            elements.breathCount.textContent = state.breathCount;
+            if (state.breathCount > 0 || state.timerDuration > 0) elements.statsDisplay.style.opacity = 1;
+        }
+
+        function endSession() {
+            state.isPlaying = false;
+            elements.overlayMsg.classList.remove('visible');
+            elements.finalBreaths.textContent = state.breathCount;
+            elements.finalTime.textContent = elements.sessionTime.textContent;
+            
+            const duration = Date.now() - state.sessionStartTime - state.totalPauseTime;
+            const saved = recordSession(duration);
+            
+            if (saved) { renderStats(); elements.streakBadge.classList.remove('hidden'); } else { elements.streakBadge.classList.add('hidden'); }
+            if(state.rain) toggleRain(false);
+            state.timerDuration = 0;
+            closeAllModals();
+            modals.summary.classList.add('active');
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            if (state.isPlaying) {
+                const now = Date.now();
+                const elapsed = now - state.startTime;
+                let totalPatternTime = currentPattern.isAdjustable ? state.cycleDuration : currentPattern.steps.reduce((sum, step) => sum + step.duration, 0);
+                const timeInCycle = elapsed % totalPatternTime;
+                let currentStep = null;
+                let stepProgress = 0;
+                
+                if (currentPattern.isAdjustable) {
+                    const halfTime = state.cycleDuration / 2;
+                    if (timeInCycle < halfTime) { currentStep = { type: 'in', label: 'Breathe In' }; stepProgress = timeInCycle / halfTime; }
+                    else { currentStep = { type: 'out', label: 'Breathe Out' }; stepProgress = (timeInCycle - halfTime) / halfTime; }
+                } else {
+                    let accumulatedTime = 0;
+                    for (let step of currentPattern.steps) {
+                        if (timeInCycle < accumulatedTime + step.duration) { currentStep = step; stepProgress = (timeInCycle - accumulatedTime) / step.duration; break; }
+                        accumulatedTime += step.duration;
+                    }
+                }
+
+                let text = "";
+                const m = mantras[state.mantraId] || mantras['standard'];
+                if (m) {
+                     if (currentStep.type === 'in') text = m.in || currentStep.label;
+                     else if (currentStep.type === 'out') text = m.out || currentStep.label;
+                     else text = m.hold || currentStep.label;
+                } else { text = currentStep.label || ""; }
+
+                if (text !== state.lastPhaseText) {
+                    playTone(text);
+                    if (state.vibrate && navigator.vibrate) {
+                        if (currentStep.type === 'in') navigator.vibrate(100);
+                        else if (currentStep.type === 'out') navigator.vibrate([50, 50]);
+                    }
+                    state.lastPhaseText = text;
+                    if (currentStep.type === 'in') state.breathCount++;
+                }
+                updateStats();
+
+                const easedProgress = -(Math.cos(Math.PI * stepProgress) - 1) / 2; 
+                let sizeFactor = 0;
+                if (currentStep.type === 'in') sizeFactor = easedProgress;
+                else if (currentStep.type === 'out') sizeFactor = 1 - easedProgress;
+                else if (currentStep.type === 'hold-full') sizeFactor = 1;
+                else sizeFactor = 0;
+
+                const size = baseSize + (baseSize * (maxExpansion - 1) * sizeFactor);
+                
+                if (state.particles && Math.random() < 0.3) { spawnParticles(centerX, centerY, size, state.shape); }
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    particles[i].update(); particles[i].draw(ctx);
+                    if (particles[i].life <= 0) particles.splice(i, 1);
+                }
+
+                ctx.fillStyle = colors.main; ctx.shadowBlur = 20 + (40 * sizeFactor); ctx.shadowColor = colors.shadow;
+                drawShape(ctx, centerX, centerY, size, state.shape); ctx.fill(); ctx.shadowBlur = 0; 
+                ctx.fillStyle = colors.text;
+                const fontSize = text.length > 12 ? 28 : 36;
+                ctx.font = `italic 600 ${fontSize}px 'Playfair Display'`;
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(text, centerX, centerY);
+                window.lastDraw = { size, text, fontSize };
+
+            } else {
+                const d = window.lastDraw || { size: baseSize, text: "", fontSize: 36 };
+                ctx.fillStyle = colors.main; drawShape(ctx, centerX, centerY, d.size, state.shape); ctx.fill();
+                ctx.fillStyle = colors.text; ctx.font = `italic 600 ${d.fontSize}px 'Playfair Display'`;
+                ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(d.text, centerX, centerY);
+            }
+
+            ctx.lineWidth = 2; ctx.strokeStyle = colors.ring;
+            const maxSize = baseSize * maxExpansion; drawShape(ctx, centerX, centerY, maxSize, state.shape, 'guide-max'); ctx.stroke();
+            drawShape(ctx, centerX, centerY, baseSize, state.shape, 'guide-min'); ctx.stroke();
+            requestAnimationFrame(animate);
+        }
+
+        // --- SHARING ---
+        function generateShareLink() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('p', state.patternId);
+            url.searchParams.set('d', state.cycleDuration);
+            url.searchParams.set('c', colors.main);
+            url.searchParams.set('s', state.shape);
+            url.searchParams.set('i', state.instrument);
+            
+            // Only share mantra if it's a standard ID (custom sharing complex)
+            if (mantras[state.mantraId] && mantras[state.mantraId].type === 'default') {
+                url.searchParams.set('m', state.mantraId);
+            }
+
+            // Toggles
+            if (state.sound) url.searchParams.set('snd', '1');
+            if (state.rain) url.searchParams.set('rn', '1');
+            if (state.particles) url.searchParams.set('pt', '1');
+            
+            navigator.clipboard.writeText(url.toString()).then(() => {
+                showToast();
+            });
+        }
+        
+        function showToast() {
+            elements.toast.classList.add('visible');
+            setTimeout(() => elements.toast.classList.remove('visible'), 2500);
+        }
+
+        function loadFromURL() {
+            const params = new URLSearchParams(window.location.search);
+            let hasParams = false;
+            
+            if (params.has('c')) { applyPreset(params.get('c')); hasParams = true; }
+            if (params.has('p')) { elements.patternSelect.value = params.get('p'); state.patternId = params.get('p'); currentPattern = patterns[state.patternId]; hasParams = true; }
+            if (params.has('d')) { 
+                const d = parseInt(params.get('d')); 
+                state.cycleDuration = d; 
+                elements.speedSlider.value = d / 1000; 
+                elements.speedValue.textContent = (d / 1000).toFixed(1) + 's'; 
+                hasParams = true;
+            }
+            if (params.has('s')) { state.shape = params.get('s'); elements.shapeSelect.value = params.get('s'); hasParams = true; }
+            if (params.has('i')) { state.instrument = params.get('i'); hasParams = true; }
+            if (params.has('m')) { if (mantras[params.get('m')]) state.mantraId = params.get('m'); hasParams = true; }
+            
+            if (params.has('snd')) { state.sound = true; elements.soundBtn.classList.add('active'); hasParams = true; }
+            if (params.has('rn')) { state.rain = true; elements.rainBtn.classList.add('active'); hasParams = true; }
+            if (params.has('pt')) { state.particles = true; elements.particlesBtn.classList.add('active'); hasParams = true; }
+            
+            if (hasParams) {
+                // Update UI triggers
+                elements.patternSelect.dispatchEvent(new Event('change'));
+                // Clear URL to clean up (optional, but cleaner)
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        }
+
+        // --- HANDLERS ---
+        function renderMantraList() {
+            elements.mantraList.innerHTML = '';
+            Object.keys(mantras).forEach(key => {
+                const m = mantras[key];
+                const div = document.createElement('div');
+                div.className = `list-item ${state.mantraId === key ? 'selected' : ''}`;
+                div.onclick = () => setMantra(key);
+                let html = `<div><h4 class="font-bold text-sm text-slate-700">${m.name}</h4><p class="text-xs text-slate-500">${m.in || 'Inhale'} / ${m.out || 'Exhale'}</p></div>`;
+                if (m.type === 'custom') html += `<div class="delete-btn" onclick="deleteMantra(event, '${key}')"><i class="fa-solid fa-trash"></i></div>`;
+                div.innerHTML = html; elements.mantraList.appendChild(div);
+            });
+        }
+
+        function renderSoundList() {
+            elements.soundList.innerHTML = '';
+            Object.keys(instruments).forEach(key => {
+                const i = instruments[key];
+                const div = document.createElement('div');
+                div.className = `list-item ${state.instrument === key ? 'selected' : ''}`;
+                div.onclick = () => setInstrument(key);
+                div.innerHTML = `<div><h4 class="font-bold text-sm text-slate-700">${i.name}</h4><p class="text-xs text-slate-500">${i.desc}</p></div>`;
+                elements.soundList.appendChild(div);
+            });
+        }
+        
+        function setMantra(id) { state.mantraId = id; saveSettings(); renderMantraList(); }
+        window.setMantra = setMantra;
+
+        function setInstrument(id) { state.instrument = id; if(!state.sound) { state.sound = true; elements.soundBtn.classList.add('active'); } saveSettings(); renderSoundList(); playTone("Hold"); }
+        window.setInstrument = setInstrument;
+
+        function toggleMantraForm() { elements.customMantraForm.classList.toggle('hidden'); elements.showMantraForm.classList.toggle('hidden'); }
+        window.toggleMantraForm = toggleMantraForm;
+        elements.showMantraForm.onclick = toggleMantraForm;
+
+        function saveCustomMantra() {
+            const inText = document.getElementById('customIn').value.trim(); const outText = document.getElementById('customOut').value.trim(); const holdText = document.getElementById('customHold').value.trim();
+            if (inText && outText) {
+                const id = 'custom_' + Date.now();
+                mantras[id] = { name: "Custom", in: inText, out: outText, hold: holdText || "...", type: 'custom' };
+                setMantra(id); toggleMantraForm();
+                document.getElementById('customIn').value = ""; document.getElementById('customOut').value = ""; document.getElementById('customHold').value = "";
+            }
+        }
+        window.saveCustomMantra = saveCustomMantra;
+
+        function deleteMantra(e, id) { e.stopPropagation(); if (confirm("Delete this mantra?")) { delete mantras[id]; if (state.mantraId === id) state.mantraId = 'standard'; saveSettings(); renderMantraList(); } }
+        window.deleteMantra = deleteMantra;
+
+        function applyPreset(hex) { elements.colorPicker.value = hex; updateColorCache(hex); saveSettings(); closeAllModals(); }
+        window.applyPreset = applyPreset;
+
+        function setTimer(minutes) {
+            state.timerDuration = minutes; if (minutes > 0) state.timerEndTime = Date.now() + (minutes * 60 * 1000);
+            state.breathCount = 0; state.sessionStartTime = Date.now(); state.totalPauseTime = 0; state.isPlaying = true;
+            elements.overlayMsg.classList.remove('visible'); closeAllModals();
+        }
+        window.setTimer = setTimer;
+
+        function closeSummary() { modals.summary.classList.remove('active'); setTimer(0); }
+        window.closeSummary = closeSummary;
+
+        function closeAllModals() { Object.values(modals).forEach(m => m.classList.remove('active')); elements.customMantraForm.classList.add('hidden'); elements.showMantraForm.classList.remove('hidden'); }
+        function toggleModal(name) { const wasActive = modals[name].classList.contains('active'); closeAllModals(); if (!wasActive) modals[name].classList.add('active'); if(name === 'stats') renderStats(); }
+        function toggleFeature(btn, prop, callback) { state[prop] = !state[prop]; btn.classList.toggle('active', state[prop]); if (callback) callback(state[prop]); saveSettings(); }
+
+        window.addEventListener('resize', resize);
+        elements.themeBtn.onclick = (e) => { e.stopPropagation(); toggleModal('theme'); };
+        elements.mantraBtn.onclick = (e) => { e.stopPropagation(); renderMantraList(); toggleModal('mantra'); };
+        elements.musicBtn.onclick = (e) => { e.stopPropagation(); renderSoundList(); toggleModal('music'); };
+        elements.timerBtn.onclick = (e) => { e.stopPropagation(); toggleModal('timer'); };
+        elements.statsBtn.onclick = (e) => { e.stopPropagation(); toggleModal('stats'); };
+        elements.helpBtn.onclick = (e) => { e.stopPropagation(); toggleModal('help'); };
+        elements.shareBtn.onclick = (e) => { e.stopPropagation(); generateShareLink(); };
+
+        elements.soundBtn.onclick = () => toggleFeature(elements.soundBtn, 'sound', (v) => { if(v) playTone("Hold"); });
+        elements.rainBtn.onclick = () => toggleFeature(elements.rainBtn, 'rain', toggleRain);
+        elements.particlesBtn.onclick = () => toggleFeature(elements.particlesBtn, 'particles');
+        elements.vibrateBtn.onclick = () => toggleFeature(elements.vibrateBtn, 'vibrate', (v) => { if(v && navigator.vibrate) navigator.vibrate(50); });
+
+        elements.speedSlider.oninput = (e) => { state.cycleDuration = parseFloat(e.target.value) * 1000; elements.speedValue.textContent = parseFloat(e.target.value).toFixed(1) + 's'; state.startTime = Date.now(); saveSettings(); };
+        elements.colorPicker.oninput = (e) => { applyPreset(e.target.value); };
+        elements.patternSelect.onchange = (e) => {
+            state.patternId = e.target.value; currentPattern = patterns[state.patternId];
+            document.getElementById('helpText').textContent = currentPattern.description; document.getElementById('helpMindset').textContent = currentPattern.mindset;
+            if (currentPattern.isAdjustable) { elements.sliderContainer.style.maxHeight = '100px'; elements.sliderContainer.style.opacity = '1'; elements.sliderContainer.style.marginBottom = '1.25rem'; } 
+            else { elements.sliderContainer.style.maxHeight = '0px'; elements.sliderContainer.style.opacity = '0'; elements.sliderContainer.style.marginBottom = '0'; }
+            state.startTime = Date.now(); saveSettings();
+        };
+        elements.shapeSelect.onchange = (e) => { state.shape = e.target.value; saveSettings(); };
+        document.body.onclick = (e) => { if (!e.target.closest('.modal') && !e.target.closest('.icon-btn') && !e.target.closest('#controls')) closeAllModals(); };
+        window.onkeydown = (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+            if (e.code === 'Space') {
+                state.isPlaying = !state.isPlaying; elements.overlayMsg.classList.toggle('visible', !state.isPlaying);
+                if (!state.isPlaying) { state.pausedAt = Date.now(); toggleRain(false); }
+                else { state.totalPauseTime += (Date.now() - state.pausedAt); state.startTime += (Date.now() - state.pausedAt); if(state.rain) toggleRain(true); if(state.sound) initAudio(); }
+            }
+            if (e.code === 'KeyM') elements.soundBtn.click();
+        };
+
+        function saveSettings() {
+            const customMantras = {}; Object.keys(mantras).forEach(k => { if (mantras[k].type === 'custom') customMantras[k] = mantras[k]; });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                patternId: state.patternId, mantraId: state.mantraId, instrument: state.instrument, duration: state.cycleDuration, color: colors.main, shape: state.shape, sound: state.sound, vibrate: state.vibrate, rain: state.rain, particles: state.particles, customMantras: customMantras, history: state.history
+            }));
+        }
+
+        function loadSettings() {
+            resize(); const data = localStorage.getItem(STORAGE_KEY);
+            if (data) {
+                try {
+                    const s = JSON.parse(data);
+                    if (s.customMantras) mantras = { ...mantras, ...s.customMantras };
+                    if (s.history) state.history = s.history;
+                    if (s.color) applyPreset(s.color);
+                    if (s.patternId) { elements.patternSelect.value = s.patternId; state.patternId = s.patternId; currentPattern = patterns[s.patternId]; }
+                    if (s.mantraId && mantras[s.mantraId]) state.mantraId = s.mantraId;
+                    if (s.instrument) state.instrument = s.instrument;
+                    if (s.duration) { state.cycleDuration = s.duration; elements.speedSlider.value = s.duration / 1000; elements.speedValue.textContent = (s.duration / 1000).toFixed(1) + 's'; }
+                    if (s.shape) { state.shape = s.shape; elements.shapeSelect.value = s.shape; }
+                    if (s.sound) { state.sound = true; elements.soundBtn.classList.add('active'); }
+                    if (s.vibrate) { state.vibrate = true; elements.vibrateBtn.classList.add('active'); }
+                    if (s.rain) { state.rain = true; elements.rainBtn.classList.add('active'); }
+                    if (s.particles) { state.particles = true; elements.particlesBtn.classList.add('active'); }
+                } catch (e) { console.error(e); }
+            } else { updateColorCache('#86EFAC'); }
+            
+            // Override with URL params if present
+            loadFromURL();
+            
+            elements.patternSelect.dispatchEvent(new Event('change'));
+        }
+
+        loadSettings(); animate();
+    </script>
+</body>
+</html>
+
+
